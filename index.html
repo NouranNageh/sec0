@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vue.js Product Store</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/vue/3.3.4/vue.global.min.js"></script>
+    
+    <style>
+        .product-card {
+            transition: transform 0.3s ease;
+            height: 100%;
+        }
+        
+        .product-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .out-of-stock {
+            color: #6c757d !important;
+            opacity: 0.6;
+        }
+        
+        .stock-status {
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+        
+        .in-stock {
+            color: #28a745;
+        }
+        
+        .limited-stock {
+            color: #ffc107;
+        }
+        
+        .out-of-stock-status {
+            color: #dc3545;
+        }
+        
+        .discount-badge {
+            background: linear-gradient(45deg, #ff6b6b, #4ecdc4);
+            color: white;
+            border-radius: 20px;
+            padding: 5px 15px;
+            font-weight: bold;
+        }
+        
+        .cart-badge {
+            background: #dc3545;
+            color: white;
+            border-radius: 50%;
+            padding: 2px 8px;
+            font-size: 0.8rem;
+            position: absolute;
+            top: -8px;
+            right: -8px;
+        }
+        
+        .cart-icon {
+            position: relative;
+            display: inline-block;
+        }
+        
+        .product-image {
+            height: 200px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+        
+        .btn-disabled {
+            opacity: 0.6;
+            pointer-events: none;
+        }
+        
+        .fade-in {
+            animation: fadeIn 0.5s ease-in;
+        }
+        
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <!-- Navbar -->
+        <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+            <div class="container">
+                <a class="navbar-brand" href="#">
+                    <i class="fas fa-store me-2"></i>Vue Store
+                </a>
+                
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                
+                <div class="collapse navbar-collapse" id="navbarNav">
+                    <ul class="navbar-nav me-auto">
+                        <li class="nav-item">
+                            <button 
+                                class="btn btn-outline-light me-2" 
+                                @click="toggleProducts"
+                            >
+                                {{ showProducts ? 'Hide Products' : 'Show Products' }}
+                            </button>
+                        </li>
+                    </ul>
+                    
+                    <div class="navbar-nav">
+                        <div class="nav-item">
+                            <span class="navbar-text me-3">
+                                <div class="cart-icon">
+                                    <i class="fas fa-shopping-cart fa-lg"></i>
+                                    <span v-if="cartCount > 0" class="cart-badge">{{ cartCount }}</span>
+                                </div>
+                                Cart: ${{ totalPrice.toFixed(2) }}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content -->
+        <div class="container mt-4">
+            <!-- Discount Message -->
+            <div v-if="discount > 0" class="alert alert-info text-center fade-in">
+                <span class="discount-badge">
+                    <i class="fas fa-tag me-2"></i>{{ discount }}% OFF on all products!
+                </span>
+            </div>
+
+            <!-- Products Section -->
+            <div v-show="showProducts">
+                <!-- Empty Products Message -->
+                <div v-if="products.length === 0" class="text-center py-5">
+                    <i class="fas fa-box-open fa-5x text-muted mb-3"></i>
+                    <h3 class="text-muted">No products available</h3>
+                </div>
+
+                <!-- Products Grid -->
+                <div v-else class="row g-4">
+                    <div 
+                        v-for="product in products" 
+                        :key="product.id" 
+                        class="col-lg-4 col-md-6 col-sm-12"
+                    >
+                        <div class="card product-card shadow-sm">
+                            <!-- Product Image -->
+                            <img 
+                                :src="product.image" 
+                                :alt="product.name"
+                                class="card-img-top product-image"
+                            >
+                            
+                            <div class="card-body d-flex flex-column">
+                                <!-- Product Name -->
+                                <h5 
+                                    class="card-title" 
+                                    :class="{ 'out-of-stock': !product.inStock }"
+                                >
+                                    {{ product.name }}
+                                </h5>
+                                
+                                <!-- Product Description -->
+                                <p class="card-text text-muted small flex-grow-1">
+                                    {{ product.description }}
+                                </p>
+                                
+                                <!-- Price -->
+                                <div class="mb-2">
+                                    <span v-if="discount > 0" class="text-muted text-decoration-line-through me-2">
+                                        ${{ product.price.toFixed(2) }}
+                                    </span>
+                                    <span class="h5 text-primary">
+                                        ${{ getDiscountedPrice(product.price).toFixed(2) }}
+                                    </span>
+                                </div>
+                                
+                                <!-- Stock Status -->
+                                <div class="mb-3">
+                                    <span 
+                                        v-if="product.inStock && product.price >= 50" 
+                                        class="stock-status in-stock"
+                                    >
+                                        <i class="fas fa-check-circle me-1"></i>In Stock
+                                    </span>
+                                    <span 
+                                        v-else-if="product.inStock && product.price < 50" 
+                                        class="stock-status limited-stock"
+                                    >
+                                        <i class="fas fa-exclamation-triangle me-1"></i>Limited Stock
+                                    </span>
+                                    <span 
+                                        v-else 
+                                        class="stock-status out-of-stock-status"
+                                    >
+                                        <i class="fas fa-times-circle me-1"></i>Out of Stock
+                                    </span>
+                                </div>
+                                
+                                <!-- Add to Cart Button -->
+                                <button 
+                                    class="btn btn-primary w-100"
+                                    :class="{ 'btn-disabled': !product.inStock }"
+                                    @click="addToCart(product)"
+                                    :disabled="!product.inStock"
+                                >
+                                    <i class="fas fa-cart-plus me-2"></i>
+                                    {{ product.inStock ? 'Add to Cart' : 'Unavailable' }}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Cart Items (Extra Challenge) -->
+            <div v-if="cartItems.length > 0" class="mt-5">
+                <h3 class="mb-4">
+                    <i class="fas fa-shopping-cart me-2"></i>Cart Items
+                </h3>
+                <div class="row g-3">
+                    <div 
+                        v-for="item in cartItems" 
+                        :key="item.id + '-cart'"
+                        class="col-md-6"
+                    >
+                        <div class="card">
+                            <div class="card-body">
+                                <div class="row align-items-center">
+                                    <div class="col-8">
+                                        <h6 class="mb-1">{{ item.name }}</h6>
+                                        <small class="text-muted">
+                                            Quantity: {{ item.quantity }} × ${{ getDiscountedPrice(item.price).toFixed(2) }}
+                                        </small>
+                                    </div>
+                                    <div class="col-4 text-end">
+                                        <div class="mb-2">
+                                            <strong>${{ (getDiscountedPrice(item.price) * item.quantity).toFixed(2) }}</strong>
+                                        </div>
+                                        <button 
+                                            class="btn btn-sm btn-outline-danger"
+                                            @click="removeFromCart(item.id)"
+                                        >
+                                            <i class="fas fa-trash"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.0/js/bootstrap.bundle.min.js"></script>
+    
+    <script>
+        const { createApp } = Vue;
+
+        createApp({
+            data() {
+                return {
+                    // Boolean for showing/hiding products
+                    showProducts: true,
+                    
+                    // Number for cart count
+                    cartCount: 0,
+                    
+                    // Number for discount
+                    discount: 15,
+                    
+                    // Array of product objects
+                    products: [
+                        {
+                            id: 1,
+                            name: "MacBook Pro",
+                            price: 120,
+                            inStock: true,
+                            description: "High-performance laptop for professionals",
+                            image: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=400&h=300&fit=crop"
+                        },
+                        {
+                            id: 2,
+                            name: "iPhone 15",
+                            price: 30,
+                            inStock: true,
+                            description: "Latest smartphone with advanced features",
+                            image: "https://images.unsplash.com/photo-1592750475338-74b7b21085ab?w=400&h=300&fit=crop"
+                        },
+                        {
+                            id: 3,
+                            name: "AirPods Pro",
+                            price: 80,
+                            inStock: false,
+                            description: "Wireless earbuds with noise cancellation",
+                            image: "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?w=400&h=300&fit=crop"
+                        },
+                        {
+                            id: 4,
+                            name: "iPad Air",
+                            price: 45,
+                            inStock: true,
+                            description: "Versatile tablet for work and entertainment",
+                            image: "https://images.unsplash.com/photo-1561154464-82e9adf32764?w=400&h=300&fit=crop"
+                        },
+                        {
+                            id: 5,
+                            name: "Apple Watch",
+                            price: 90,
+                            inStock: true,
+                            description: "Smart watch with health monitoring",
+                            image: "https://images.unsplash.com/photo-1546868871-7041f2a55e12?w=400&h=300&fit=crop"
+                        },
+                    
+                    ],
+                    
+                    // Array for cart items (Extra Challenge)
+                    cartItems: []
+                }
+            },
+            
+            computed: {
+                // Calculate total price of cart items
+                totalPrice() {
+                    return this.cartItems.reduce((total, item) => {
+                        return total + (this.getDiscountedPrice(item.price) * item.quantity);
+                    }, 0);
+                }
+            },
+            
+            methods: {
+                // Toggle product list visibility
+                toggleProducts() {
+                    this.showProducts = !this.showProducts;
+                },
+                
+                // Add product to cart
+                addToCart(product) {
+                    if (!product.inStock) return;
+                    
+                    // Increase cart count
+                    this.cartCount++;
+                    
+                    // Show alert
+                    alert(`${product.name} added to cart!`);
+                    
+                    // Add to cart items array (Extra Challenge)
+                    const existingItem = this.cartItems.find(item => item.id === product.id);
+                    if (existingItem) {
+                        existingItem.quantity++;
+                    } else {
+                        this.cartItems.push({
+                            ...product,
+                            quantity: 1
+                        });
+                    }
+                },
+                
+                // Remove product from cart (Extra Challenge)
+                removeFromCart(productId) {
+                    const itemIndex = this.cartItems.findIndex(item => item.id === productId);
+                    if (itemIndex > -1) {
+                        const item = this.cartItems[itemIndex];
+                        this.cartCount -= item.quantity;
+                        this.cartItems.splice(itemIndex, 1);
+                    }
+                },
+                
+                // Calculate discounted price
+                getDiscountedPrice(originalPrice) {
+                    if (this.discount > 0) {
+                        return originalPrice * (1 - this.discount / 100);
+                    }
+                    return originalPrice;
+                }
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
